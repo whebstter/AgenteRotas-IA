@@ -46,13 +46,39 @@ class Environment:
         """
         Imprime a matriz no terminal usando caracteres ASCII.
         """
-        # TODO (Membro 1): Implementar impressão completa com S, P, D, #, * e custos
-        print(f"[MOCK TERMINAL] Posição do Agente: {agent_pos} | Passos restantes na rota: {len(current_path)}")
+        rota = set(current_path)
+
+        for y in range(self.height):
+            linha: List[str] = []
+            for x in range(self.width):
+                if agent_pos and (x, y) == agent_pos:
+                    simbolo = "A" 
+                elif (x, y) == self.start:
+                    simbolo = "S"
+                elif (x, y) == self.pickup:
+                    simbolo = "P"
+                elif (x, y) == self.dropoff:
+                    simbolo = "D"
+                elif (x, y) in rota:
+                    simbolo = "*"
+                else:
+                    cost = self.grid[y][x]
+                    if cost == -1:
+                        simbolo = "#"
+                    elif cost > 1:
+                        simbolo = str(cost)
+                    else:
+                        simbolo = "."
+                linha.append(f"{simbolo:>2}")
+            print(" ".join(linha))
 
 if __name__ == "__main__":
-    env = Environment()
-    print(env.get_neighbors((0, 0)))
-    print(env.get_neighbors((5, 5)))
+    env = Environment(width=8, height=6)
+    env.pickup = (3, 2)
+    env.dropoff = (7, 5)
+    env.grid[1][2] = -1     # obstáculo em x=2, y=1
+    env.grid[4][5] = 7      # trânsito em x=5, y=4
+    env.grid[5][6] = 10     # custo de 2 dígitos em x=6, y=5
 
-    env.grid[0][1] = -1
-    print(env.get_neighbors((0, 0)))
+    rota_falsa = [(0, 0), (1, 0), (1, 1), (1, 2), (2, 2), (3, 2)]
+    env.draw_terminal(agent_pos=(1, 1), current_path=rota_falsa)
