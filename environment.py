@@ -1,20 +1,41 @@
 import random
+from collections import deque
 from typing import List, Tuple, Optional
 
 class Environment:
+    DENSIDADE_OBSTACULOS = 0.3
+    MAX_TENTATIVAS = 1000
+
     def __init__(self, width: int = 20, height: int = 20):
         self.width = width
         self.height = height
-        
-        # Matriz 20x20 preenchida com custo base 1 (rua livre)
-        # TODO (Membro 1): Implementar geração real de obstáculos (-1) e trânsito inicial
-        self.grid: List[List[int]] = [[1 for _ in range(width)] for _ in range(height)]
-        
-        # Coordenadas falsas iniciais para o esqueleto funcionar
-        # TODO (Membro 1): Sortear coordenadas únicas e válidas
-        self.start: Tuple[int, int] = (0, 0)
-        self.pickup: Tuple[int, int] = (5, 5)
-        self.dropoff: Tuple[int, int] = (19, 19)
+
+        self._generate_map()
+
+    def _generate_map(self) -> None:
+        """
+        Gera o mapa inicial com obstáculos.
+        """
+        for _ in range(self.MAX_TENTATIVAS):
+            self.grid = [[1 for _ in range(self.width)] for _ in range(self.height)]
+
+            for y in range(self.height):
+                for x in range(self.width):
+                    if random.random() < self.DENSIDADE_OBSTACULOS:
+                        self.grid[y][x] = -1
+
+            livres = [(x, y) for y in range(self.height) for x in range(self.width) if self.grid[y][x] != -1]
+            if len(livres) < 3:
+                continue
+
+            self.start, self.pickup, self.dropoff = random.sample(livres, 3)
+
+            if self._is_reachable(self.start, self.pickup) and self._is_reachable(self.pickup, self.dropoff):
+                return
+
+        raise RuntimeError("Não foi possível gerar um mapa válido após várias tentativas. Reduza a densidade de obstáculos.")
+
+
 
     def update_traffic(self) -> None:
         """
@@ -72,13 +93,43 @@ class Environment:
                 linha.append(f"{simbolo:>2}")
             print(" ".join(linha))
 
-if __name__ == "__main__":
-    env = Environment(width=8, height=6)
-    env.pickup = (3, 2)
-    env.dropoff = (7, 5)
-    env.grid[1][2] = -1     # obstáculo em x=2, y=1
-    env.grid[4][5] = 7      # trânsito em x=5, y=4
-    env.grid[5][6] = 10     # custo de 2 dígitos em x=6, y=5
+    def _is_reachable(self, origem: Tuple[int, int], destino: Tuple[int, int]) -> bool:
+        """
+        Verifica se existe caminho entre a origem e o destino.
+        """
+        
+        fila = deque([origem])
+        visitados = {origem}
 
-    rota_falsa = [(0, 0), (1, 0), (1, 1), (1, 2), (2, 2), (3, 2)]
-    env.draw_terminal(agent_pos=(1, 1), current_path=rota_falsa)
+        while fila:
+            atual = fila.popleft()
+            if atual == destino:
+                return True
+            
+            for neighbor, _custo in self.get_neighbors(atual):
+                if neighbor not in visitados:
+                    visitados.add(neighbor)
+                    fila.append(neighbor)
+
+        return False
+
+if __name__ == "__main__":
+    import random
+
+    # 1) Visual: um mapa sorteado
+    env = Environment()
+    env.draw_terminal()
+    print("S:", env.start, "| P:", env.pickup, "| D:", env.dropoff)
+
+    # 2) Robustez: 200 mapas seguidos devem ser todos válidos
+    for i in range(200):
+        e = Environment()
+        assert len({e.start, e.pickup, e.dropoff}) == 3, "S, P e D repetidos!"
+        assert e._is_reachable(e.start, e.pickup), f"Mapa {i}: S→P sem caminho"
+        assert e._is_reachable(e.pickup, e.dropoff), f"Mapa {i}: P→D sem caminho"
+    print("200 mapas válidos")
+
+    # 3) Reprodutibilidade: mesma semente = mesmo mapa
+    random.seed(42); a = Environment()
+    random.seed(42); b = Environment()
+    print("Mesma semente gera mesmo mapa:", a.grid == b.grid and a.start == b.start)
