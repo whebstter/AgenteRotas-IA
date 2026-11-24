@@ -29,15 +29,16 @@ class Environment:
         Retorna os vizinhos válidos (cima, baixo, esquerda, direita) e seus custos atuais.
         Formato de retorno: [((x, y), custo), ...]
         """
-        # TODO (Membro 1): Validar bordas da matriz e ignorar obstáculos (-1)
         x, y = node
-        neighbors = []
+        neighbors: List[Tuple[Tuple[int, int], int]] = []
         
-        # Mock básico (apenas direita e baixo para não quebrar o teste inicial)
-        if x + 1 < self.width:
-            neighbors.append(((x + 1, y), self.grid[y][x + 1]))
-        if y + 1 < self.height:
-            neighbors.append(((x, y + 1), self.grid[y + 1][x]))
+        direcoes = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+        for dx, dy in direcoes:
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < self.width and 0 <= ny < self.height:
+                cost = self.grid[ny][nx]
+                if cost != -1:
+                    neighbors.append(((nx, ny), cost))
             
         return neighbors
 
@@ -47,3 +48,11 @@ class Environment:
         """
         # TODO (Membro 1): Implementar impressão completa com S, P, D, #, * e custos
         print(f"[MOCK TERMINAL] Posição do Agente: {agent_pos} | Passos restantes na rota: {len(current_path)}")
+
+if __name__ == "__main__":
+    env = Environment()
+    print(env.get_neighbors((0, 0)))
+    print(env.get_neighbors((5, 5)))
+
+    env.grid[0][1] = -1
+    print(env.get_neighbors((0, 0)))
