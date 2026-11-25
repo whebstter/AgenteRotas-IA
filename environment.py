@@ -3,8 +3,15 @@ from collections import deque
 from typing import List, Tuple, Optional
 
 class Environment:
+    TIPO_MAPA = "quarteiroes"
     DENSIDADE_OBSTACULOS = 0.3
     MAX_TENTATIVAS = 1000
+
+    QUARTEIRAO_MIN: int = 2
+    QUARTEIRAO_MAX: int = 4
+    NUM_AVENIDAS: int = 1
+    PROB_INTERDITADO: float = 0.08
+    PROB_TRAVESSA: float = 0.25
 
     def __init__(self, width: int = 20, height: int = 20):
         self.width = width
@@ -15,14 +22,18 @@ class Environment:
     def _generate_map(self) -> None:
         """
         Gera o mapa inicial com obstáculos.
+        Sorteia posições para o ponto de partida, ponto de coleta e ponto de entrega e valida se há caminho possível entre eles.
         """
         for _ in range(self.MAX_TENTATIVAS):
-            self.grid = [[1 for _ in range(self.width)] for _ in range(self.height)]
+            self._avenidas: set[Tuple[int, int]] = set()
 
-            for y in range(self.height):
-                for x in range(self.width):
-                    if random.random() < self.DENSIDADE_OBSTACULOS:
-                        self.grid[y][x] = -1
+            if self.TIPO_MAPA == "quarteiroes":
+                self._gerar_quarteiroes()
+            elif self.TIPO_MAPA == "aleatorio":
+                self._gerar_aleatorio()
+            else:
+                raise ValueError(f"Tipo de mapa desconhecido: {self.TIPO_MAPA}")
+
 
             livres = [(x, y) for y in range(self.height) for x in range(self.width) if self.grid[y][x] != -1]
             if len(livres) < 3:
@@ -35,7 +46,94 @@ class Environment:
 
         raise RuntimeError("Não foi possível gerar um mapa válido após várias tentativas. Reduza a densidade de obstáculos.")
 
+    def _gerar_quarteiroes(self) -> None:
+        """
+        Modo cidade: mapa com quarteirões, avenidas, ruas interditadas e travessas.
+        """
+        self.grid = [[-1 for _ in range(self.width)] for _ in range(self.height)]
 
+        # Sorteia linhas e colunas que serão ruas
+        colunas_ruas = self._sortear_ruas(self.width)
+        linhas_ruas = self._sortear_ruas(self.height)
+        set_colunas, set_linhas = set(colunas_ruas), set(linhas_ruas)
+        for y in range(self.height):
+            for x in range(self.width):
+                if x in set_colunas or y in set_linhas:
+                    self.grid[y][x] = 1
+
+        # Sorteia linhas e colunas que serão avenidas. Avenidas geralmente vão ter transito mais pesado.
+        self._avenidas = set()
+        for _ in range(self.NUM_AVENIDAS):
+            if random.random() < 0.5:
+                col = random.choice(colunas_ruas[1:-1])
+                for y in range(self.height):
+                    self.grid[y][col] = 1
+                    self._avenidas.add((col, y))
+            else:
+                row = random.choice(linhas_ruas[1:-1])
+                for x in range(self.width):
+                    self.grid[row][x] = 1
+                    self._avenidas.add((x, row))
+
+        # Sorteia algumas ruas para serem interditadas, mas não as avenidas nem as travessas.
+        for y in range(self.height):
+            for x in range(self.width):
+                if self.grid[y][x] != 1:
+                    continue
+                if x in set_colunas and y in set_linhas:
+                    continue
+                if (x, y) in self._avenidas:
+                    continue
+                if random.random() < self.PROB_INTERDITADO:
+                    self.grid[y][x] = -1
+
+        # Sorteia a algumas travessas no meio dos quarteirões.
+        for x0, x1 in zip(colunas_ruas, colunas_ruas[1:]):
+            for y0, y1 in zip(linhas_ruas, linhas_ruas[1:]):
+                if random.random() >= self.PROB_TRAVESSA:
+                    continue
+                if random.random() < 0.5:
+                    if y1 - y0 < 2:
+                        continue
+                    y = random.randint(y0 + 1, y1 - 1)
+                    for x in range(x0 + 1, x1):
+                        self.grid[y][x] = 1
+                else:
+                    if x1 - x0 < 2:
+                        continue
+                    x = random.randint(x0 + 1, x1 - 1)
+                    for y in range(y0 + 1, y1):
+                        self.grid[y][x] = 1
+
+
+    def _sortear_ruas(self, tamanho: int) -> List[int]:
+        """
+        Sorteia linhas/colunas que serão ruas.
+        """
+        posicoes: List[int] = [0]
+
+        while True:
+            proxima = posicoes[-1] + random.randint(self.QUARTEIRAO_MIN, self.QUARTEIRAO_MAX) + 1
+            if proxima >= tamanho -1:
+                break
+            posicoes.append(proxima)
+
+        sobra = (tamanho - 1) - posicoes[-1] - 1
+        if sobra < self.QUARTEIRAO_MIN and len(posicoes) > 1:
+            posicoes.pop()
+
+        posicoes.append(tamanho - 1)
+        
+        return posicoes
+
+
+    def _gerar_aleatorio(self) -> None:
+        self.grid = [[1 for _ in range(self.width)] for _ in range(self.height)]
+
+        for y in range(self.height):
+            for x in range(self.width):
+                if random.random() < self.DENSIDADE_OBSTACULOS:
+                    self.grid[y][x] = -1
 
     def update_traffic(self) -> None:
         """
@@ -133,3 +231,26 @@ if __name__ == "__main__":
     random.seed(42); a = Environment()
     random.seed(42); b = Environment()
     print("Mesma semente gera mesmo mapa:", a.grid == b.grid and a.start == b.start)
+
+    for _ in range(5):
+        print(env._sortear_ruas(20))
+
+    for _ in range(1000):
+        p = env._sortear_ruas(20)
+        assert p[0] == 0 and p[-1] == 19, f"Bordas erradas: {p}"
+        blocos = [b - a - 1 for a, b in zip(p, p[1:])]
+        assert all(t >= env.QUARTEIRAO_MIN for t in blocos), f"Quarteirão pequeno demais: {p}"
+    print("Linhas de rua OK ✔")
+
+     # 6) Modo quarteirões
+    random.seed(3)
+    env = Environment()
+    env.draw_terminal()
+    print("Células de avenida:", len(env._avenidas))
+
+    for i in range(200):
+        e = Environment()
+        assert len({e.start, e.pickup, e.dropoff}) == 3
+        assert e._is_reachable(e.start, e.pickup) and e._is_reachable(e.pickup, e.dropoff)
+        assert all(e.grid[y][x] != -1 for (x, y) in e._avenidas), f"Mapa {i}: avenida interditada!"
+    print("200 cidades válidas")
