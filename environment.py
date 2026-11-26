@@ -3,9 +3,8 @@ from collections import deque
 from typing import List, Tuple, Optional
 
 class Environment:
-    TIPO_MAPA = "quarteiroes"
-    DENSIDADE_OBSTACULOS = 0.3
-    MAX_TENTATIVAS = 1000
+    DENSIDADE_OBSTACULOS: float = 0.3
+    MAX_TENTATIVAS: int = 1000
 
     QUARTEIRAO_MIN: int = 2
     QUARTEIRAO_MAX: int = 4
@@ -13,9 +12,14 @@ class Environment:
     PROB_INTERDITADO: float = 0.08
     PROB_TRAVESSA: float = 0.25
 
-    def __init__(self, width: int = 20, height: int = 20):
+    TAXA_ALIVIO: float = 0.20 #chance de uma rua com trânsito voltar a ter custo 1
+    TAXA_CONGESTIONAMENTO_RUA: float = 0.05 # chance de uma rua normal ganhar trânsito
+    TAXA_CONGESTIONAMENTO_AVENIDA: float = 0.15 # chance de uma avenida ganhar trânsito
+
+    def __init__(self, width: int = 20, height: int = 20, TIPO_MAPA: str = "quarteiroes") -> None:
         self.width = width
         self.height = height
+        self.TIPO_MAPA = TIPO_MAPA
 
         self._generate_map()
 
@@ -140,8 +144,24 @@ class Environment:
         Altera aleatoriamente o custo de trânsito de algumas ruas transitáveis.
         Chamado a cada turno da simulação.
         """
-        # TODO (Membro 1): Sortear células livres e alterar custo (ex: 2 a 10)
-        pass
+        especiais = {self.start, self.pickup, self.dropoff}
+
+        candidatas = [(x, y) for y in range(self.height) for x in range(self.width) if self.grid[y][x] > 0 and (x, y) not in especiais]
+
+        # Alivia o trânsito em algumas ruas que já estão congestionadas
+        com_transito = [(x, y) for (x, y) in candidatas if self.grid[y][x] > 1]
+        for (x, y) in com_transito:
+            if random.random() < self.TAXA_ALIVIO:
+                self.grid[y][x] = 1
+
+        # Congestiona algumas ruas/avenidas que estão sem transito
+        for (x, y) in candidatas:
+            if (x, y) in self._avenidas:
+                if random.random() < self.TAXA_CONGESTIONAMENTO_AVENIDA:
+                    self.grid[y][x] = random.randint(2, 10)
+            else:
+                if random.random() < self.TAXA_CONGESTIONAMENTO_RUA:
+                    self.grid[y][x] = random.randint(2, 10)
 
     def get_neighbors(self, node: Tuple[int, int]) -> List[Tuple[Tuple[int, int], int]]:
         """
@@ -242,7 +262,7 @@ if __name__ == "__main__":
         assert all(t >= env.QUARTEIRAO_MIN for t in blocos), f"Quarteirão pequeno demais: {p}"
     print("Linhas de rua OK ✔")
 
-     # 6) Modo quarteirões
+     # 4) Modo quarteirões
     random.seed(3)
     env = Environment()
     env.draw_terminal()
@@ -254,3 +274,32 @@ if __name__ == "__main__":
         assert e._is_reachable(e.start, e.pickup) and e._is_reachable(e.pickup, e.dropoff)
         assert all(e.grid[y][x] != -1 for (x, y) in e._avenidas), f"Mapa {i}: avenida interditada!"
     print("200 cidades válidas")
+
+    # 5) Trânsito dinâmico
+    random.seed(1545)
+    env = Environment()
+    obstaculos_antes = [(x, y) for y in range(env.height) for x in range(env.width) if env.grid[y][x] == -1]
+
+    def pct_transito(celulas):
+        if not celulas:
+            return 0.0
+        return sum(env.grid[y][x] > 1 for (x, y) in celulas) / len(celulas) * 100
+
+    ruas = [(x, y) for y in range(env.height) for x in range(env.width)
+            if env.grid[y][x] != -1 and (x, y) not in env._avenidas]
+    avenidas = list(env._avenidas)
+
+    for turno in range(1, 501):
+        env.update_traffic()
+        if turno in (1, 10, 100, 500):
+            print(f"Turno {turno:>3}: ruas {pct_transito(ruas):4.0f}% | avenidas {pct_transito(avenidas):4.0f}%")
+
+    obstaculos_depois = [(x, y) for y in range(env.height) for x in range(env.width) if env.grid[y][x] == -1]
+    assert obstaculos_antes == obstaculos_depois, "update_traffic alterou obstáculos!"
+    assert all(env.grid[y][x] == 1 for (x, y) in (env.start, env.pickup, env.dropoff)), "S/P/D ganharam trânsito!"
+    assert all(1 <= c <= 10 for linha in env.grid for c in linha if c != -1), "Custo fora de 1..10!"
+    print("Trânsito OK ✔")
+    env.draw_terminal()
+    env.update_traffic()
+    print("Após update_traffic:")
+    env.draw_terminal()
