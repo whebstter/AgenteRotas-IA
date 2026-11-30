@@ -97,15 +97,15 @@ class Environment:
                 if random.random() >= self.PROB_TRAVESSA:
                     continue
                 if random.random() < 0.5:
-                    if y1 - y0 < 2:
+                    if y1 - y0 < 4:
                         continue
-                    y = random.randint(y0 + 1, y1 - 1)
+                    y = random.randint(y0 + 2, y1 - 2)
                     for x in range(x0 + 1, x1):
                         self.grid[y][x] = 1
                 else:
-                    if x1 - x0 < 2:
+                    if x1 - x0 < 4:
                         continue
-                    x = random.randint(x0 + 1, x1 - 1)
+                    x = random.randint(x0 + 2, x1 - 2)
                     for y in range(y0 + 1, y1):
                         self.grid[y][x] = 1
 
