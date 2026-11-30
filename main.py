@@ -1,4 +1,4 @@
-import copy
+import random
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap, BoundaryNorm
@@ -111,7 +111,10 @@ def plotar_comparativo(
 
 
 def main() -> None:
-    print("Gerando ambiente urbano (20x20)...")
+    semente = random.randint(1, 10000)
+    print(f"Gerando ambiente urbano (20x20) | Seed: {semente}...")
+
+    random.seed(semente)
     ambiente_base = Environment(width=20, height=20)
 
     print(f"Pontos sorteados -> Start: {ambiente_base.start} | Pickup: {ambiente_base.pickup} | Dropoff: {ambiente_base.dropoff}")
@@ -128,12 +131,14 @@ def main() -> None:
     resultados: Dict[str, Dict[str, Any]] = {}
 
     for nome, algoritmo in estrategias.items():
-        # Cria cópia idêntica do mapa para garantir comparação justa entre os algoritmos
-        env_copia = copy.deepcopy(ambiente_base)
-        agente = DeliveryAgent(env=env_copia, search_func=algoritmo)
+        # Reseta a semente antes de cada algoritmo para garantir o mesmo mapa E a mesma sequência de trânsito
+        random.seed(semente)
+        env_teste = Environment(width=20, height=20)
+
+        agente = DeliveryAgent(env=env_teste, search_func=algoritmo)
         resultado = agente.run_delivery()
 
-        ambientes_finais[nome] = env_copia
+        ambientes_finais[nome] = env_teste
         resultados[nome] = resultado
 
     imprimir_tabela_comparativa(resultados)
