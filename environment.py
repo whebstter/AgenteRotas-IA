@@ -16,10 +16,10 @@ class Environment:
     TAXA_CONGESTIONAMENTO_RUA: float = 0.05 # chance de uma rua normal ganhar trânsito
     TAXA_CONGESTIONAMENTO_AVENIDA: float = 0.15 # chance de uma avenida ganhar trânsito
 
-    def __init__(self, width: int = 20, height: int = 20, TIPO_MAPA: str = "quarteiroes") -> None:
+    def __init__(self, width: int = 20, height: int = 20, tipo_mapa: str = "quarteiroes") -> None:
         self.width = width
         self.height = height
-        self.TIPO_MAPA = TIPO_MAPA
+        self.tipo_mapa = tipo_mapa
 
         self._generate_map()
 
@@ -31,12 +31,12 @@ class Environment:
         for _ in range(self.MAX_TENTATIVAS):
             self._avenidas: set[Tuple[int, int]] = set()
 
-            if self.TIPO_MAPA == "quarteiroes":
+            if self.tipo_mapa == "quarteiroes":
                 self._gerar_quarteiroes()
-            elif self.TIPO_MAPA == "aleatorio":
+            elif self.tipo_mapa == "aleatorio":
                 self._gerar_aleatorio()
             else:
-                raise ValueError(f"Tipo de mapa desconhecido: {self.TIPO_MAPA}")
+                raise ValueError(f"Tipo de mapa desconhecido: {self.tipo_mapa}")
 
 
             livres = [(x, y) for y in range(self.height) for x in range(self.width) if self.grid[y][x] != -1]
@@ -79,7 +79,7 @@ class Environment:
                     self.grid[row][x] = 1
                     self._avenidas.add((x, row))
 
-        # Sorteia algumas ruas para serem interditadas, mas não as avenidas nem as travessas.
+        # Sorteia algumas ruas para serem interditadas.
         for y in range(self.height):
             for x in range(self.width):
                 if self.grid[y][x] != 1:
@@ -97,15 +97,15 @@ class Environment:
                 if random.random() >= self.PROB_TRAVESSA:
                     continue
                 if random.random() < 0.5:
-                    if y1 - y0 < 2:
+                    if y1 - y0 < 4:
                         continue
-                    y = random.randint(y0 + 1, y1 - 1)
+                    y = random.randint(y0 + 2, y1 - 2)
                     for x in range(x0 + 1, x1):
                         self.grid[y][x] = 1
                 else:
-                    if x1 - x0 < 2:
+                    if x1 - x0 < 4:
                         continue
-                    x = random.randint(x0 + 1, x1 - 1)
+                    x = random.randint(x0 + 2, x1 - 2)
                     for y in range(y0 + 1, y1):
                         self.grid[y][x] = 1
 
