@@ -1,0 +1,25 @@
+#mapa {
+    width: 1fr;
+    height: 1fr;
+}
+
+#lateral {
+    width: 32;
+}
+
+#controles {
+    height: 1fr;
+}
+
+#metricas {
+    height: 1fr;
+}
+
+#logs {
+    height: 8;
+    overflow: auto auto;
+}
+
+.painel {
+    border: round $accent;
+}
