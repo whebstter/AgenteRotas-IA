@@ -1,6 +1,7 @@
-#mapa {
+#painel-mapa {
     width: 1fr;
     height: 1fr;
+    align: center middle;
 }
 
 #lateral {
