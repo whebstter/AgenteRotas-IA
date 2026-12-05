@@ -1,85 +1,42 @@
-# 🚚 Agente Autônomo de Roteamento Dinâmico (Introdução à IA)
+# AgenteRotas-IA
 
-Projeto prático desenvolvido para a disciplina de **Introdução à Inteligência Artificial (IMD/UFRN)**. O objetivo é simular um sistema de entregas autônomo em uma matriz 2D mutável, comparando o desempenho e o comportamento de algoritmos de busca cega e informada diante de imprevistos de trânsito em tempo real.
-
----
-
-## 🧠 Conceito e Funcionamento
-
-1. **O Ambiente (`20x20`):** O entregador nasce em uma coordenada aleatória (`Start`), precisa ir até o ponto de coleta (`Pickup`) e depois finalizar a entrega no destino (`Dropoff`), desviando de obstáculos fixos (`#`).
-2. **Trânsito Dinâmico:** A cada passo dado pelo agente (turno/tick), o ambiente atualiza aleatoriamente os custos de deslocamento de algumas ruas.
-3. **Replanejamento Ingênuo (Naive Replanning):** Se o trânsito piorar à frente na rota previamente calculada, o agente descarta o trajeto antigo e recalcula uma nova rota a partir da sua posição atual.
-4. **Algoritmos Comparados:**
-   - **BFS (Busca em Largura):** Exploração espacial cega (ignora custos de trânsito).
-   - **Dijkstra:** Busca por menor custo acumulado de tráfego.
-   - **A* (A-Estrela):** Busca informada guiada pelo custo acumulado + Heurística de Manhattan.
+**Disciplina:** IMD3001 - Introdução à Inteligência Artificial  
+**Semestre:** 2026.2  
+**Professor:** Prof. Dr. André Fonseca  
+**Turma:** T02  
 
 ---
 
-## 📂 Estrutura do Projeto e Divisão da Equipe
-
-O projeto foi estruturado em **Contratos Orientados a Objetos**. Cada integrante é responsável por um módulo isolado para evitar conflitos de código (*Merge Conflicts*):
-
-| Arquivo | Branch | Responsabilidade |
-| :--- | :--- | :--- |
-| `environment.py` | `feature/ambiente` | Geração do grid 20x20, obstáculos, sorteio de pontos, mutação de trânsito e visualização ASCII. |
-| `search_algorithms.py` | `feature/algoritmos` | Implementação matemática do BFS, Dijkstra e A* (com contagem de nós expandidos e tempo). |
-| `agent.py` | `feature/agente` | Lógica de movimentação em duas fases (`Start -> Pickup -> Dropoff`) e replanejamento dinâmico. |
-| `main.py` | `feature/visualizacao` | Orquestração da execução, gráficos de mapa de calor (`matplotlib`) e comparativo de métricas. |
-
-*(Nota: A versão inicial na `main` contém dados simulados/mocks apenas para validar as importações e a abertura dos gráficos).*
+## Integrantes do Grupo
+- **Arthur Whebster de Brito Silva** — Matrícula: `20250041205`
+- **Alison Sidnei Ferreira de Andrade** — Matrícula: `20260040604`
+- **Zeus Justino de Lima** — Matrícula: `20210058262`
+- **Renan Avelino de Lima Farias** — Matrícula: `20240005690`
 
 ---
 
-## ⚙️ Como Configurar e Rodar o Projeto
+## Descrição do Projeto
+O **AgenteRotas-IA** é um simulador de roteamento urbano para entregas autônomas em ambientes dinâmicos, fundamentado nos conceitos de agentes inteligentes e busca em espaços de estados de Russell & Norvig (*Artificial Intelligence: A Modern Approach*). O agente parte de uma base inicial (**Start**), navega até um ponto de coleta (**Pickup**) e conclui a entrega no destino final (**Dropoff**) dentro de uma malha urbana composta por quarteirões bloqueados, ruas livres, travessas e avenidas sujeitas a congestionamentos temporários.
 
-### 1. Clonar o repositório
+Implementado em **Python 3** com arquitetura modular desacoplada, o sistema permite comparar de forma determinística (via `random.Random(seed)`) o desempenho de três algoritmos clássicos de busca — **BFS** (Busca em Largura), **Dijkstra** (Custo Uniforme) e **A\*** (com heurística de Manhattan admissível) — associados a um mecanismo de replanejamento dinâmico com tolerância de custo (`20%`). O projeto conta com duas interfaces de análise: um **benchmark comparativo automatizado** com gráficos em **Matplotlib** (`main.py`) e uma **interface interativa no terminal (TUI)** construída com **Textual** (`tui.py`) para acompanhamento passo a passo (`Tick` a `Tick`) da tomada de decisão do agente.
+
+---
+
+## Guia de Instalação e Execução
+
+### 1. Instalação das Dependências
+Certifique-se de ter o **Python 3.10+** instalado. Clone o repositório, ative o ambiente virtual e instale as dependências listadas no `requirements.txt`:
+
 ```bash
+# Clone o repositório
 git clone [https://github.com/whebstter/AgenteRotas-IA.git](https://github.com/whebstter/AgenteRotas-IA.git)
-cd AgenteRotas-IA
-```
 
-### 2. Criar e ativar o Ambiente Virtual (`venv`)
-**No Linux (Ubuntu):**
-```bash
+# Entre na pasta do projeto
+cd AgenteRotas-IA
+
+# Crie e ative o ambiente virtual (Linux/macOS)
 python3 -m venv venv
 source venv/bin/activate
-```
-*(Caso dê erro de `ensurepip` no Ubuntu, rode: `sudo apt install python3-venv python3-tk`)*
 
-**No Windows:**
-```bash
-python -m venv venv
-venv\Scripts\activate
-```
-
-### 3. Instalar as dependências
-Com o `(venv)` ativo no terminal:
-```bash
+# Instale as dependências
 pip install -r requirements.txt
-```
-
-### 4. Executar o teste base
-```bash
-python3 main.py
-```
-
----
-
-## 🔀 Fluxo de Trabalho no Git (Importante!)
-
-Para não sobrescrever o código dos colegas, siga este fluxo:
-
-1. **Nunca faça commits direto na branch `main`.**
-2. Mude para a sua branch designada antes de começar a programar:
-   ```bash
-   git checkout feature/nome-da-sua-branch
-   ```
-3. Edite **apenas o arquivo** sob sua responsabilidade, mantendo os nomes das classes, métodos e retornos já definidos no esqueleto.
-4. Ao finalizar sua parte, envie para o GitHub:
-   ```bash
-   git add .
-   git commit -m "feat: implementa logica do meu modulo"
-   git push origin feature/nome-da-sua-branch
-   ```
-5. Abra um **Pull Request** no GitHub para integrarmos tudo na `main`.
