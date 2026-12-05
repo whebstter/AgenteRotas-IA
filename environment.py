@@ -223,7 +223,7 @@ class Environment:
             
         return neighbors
 
-    def draw_terminal(self, agent_pos: Optional[Tuple[int, int]] = None, current_path: List[Tuple[int, int]] = []) -> None:
+    def draw_terminal(self, agent_pos: Optional[Tuple[int, int]] = None, current_path: Optional[List[Tuple[int, int]]] = None) -> None:
         """
         Imprime a matriz no terminal usando caracteres ASCII.
         """
