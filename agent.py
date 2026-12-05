@@ -128,9 +128,11 @@ class DeliveryAgent:
     def run_delivery(self) -> Dict[str, Any]:
         """Executa a missão completa: Início -> Coleta -> Entrega."""
         print("Iniciando trajeto até a Coleta (Pickup)...")
-        self._navigate_to(self.env.pickup)
+        for _ in self._navigate_to(self.env.pickup):
+            pass
 
         print("Pacote coletado! Indo para a Entrega (Dropoff)...")
-        self._navigate_to(self.env.dropoff)
-
+        for _ in self._navigate_to(self.env.dropoff):
+            pass
+        
         return self.metricas()
