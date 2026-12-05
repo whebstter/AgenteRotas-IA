@@ -3,7 +3,6 @@ from collections import deque
 from typing import List, Tuple, Optional
 
 class Environment:
-    DENSIDADE_OBSTACULOS: float = 0.3
     MAX_TENTATIVAS: int = 1000
 
     QUARTEIRAO_MIN: int = 2
@@ -12,9 +11,11 @@ class Environment:
     PROB_INTERDITADO: float = 0.08
     PROB_TRAVESSA: float = 0.25
 
-    TAXA_ALIVIO: float = 0.20 #chance de uma rua com trânsito voltar a ter custo 1
-    TAXA_CONGESTIONAMENTO_RUA: float = 0.05 # chance de uma rua normal ganhar trânsito
-    TAXA_CONGESTIONAMENTO_AVENIDA: float = 0.15 # chance de uma avenida ganhar trânsito
+    TAXA_NOVOS_ENGARRAFAMENTOS: float = 0.004       # por célula de rua livre, por tick
+    DURACAO_ENGARRAFAMENTO: Tuple[int, int] = (15, 40)    # ticks
+    COMPRIMENTO_ENGARRAFAMENTO: Tuple[int, int] = (3, 7)  # células
+    CUSTO_ENGARRAFAMENTO: Tuple[int, int] = (4, 10)
+    PREFERENCIA_AVENIDA: float = 0.15   # chance de o engarrafamento nascer numa avenida
 
     def __init__(self, width: int = 20, height: int = 20, tipo_mapa: str = "quarteiroes") -> None:
         self.width = width
@@ -30,14 +31,9 @@ class Environment:
         """
         for _ in range(self.MAX_TENTATIVAS):
             self._avenidas: set[Tuple[int, int]] = set()
+            self._engarrafamentos: List[dict] = []
 
-            if self.tipo_mapa == "quarteiroes":
-                self._gerar_quarteiroes()
-            elif self.tipo_mapa == "aleatorio":
-                self._gerar_aleatorio()
-            else:
-                raise ValueError(f"Tipo de mapa desconhecido: {self.tipo_mapa}")
-
+            self._gerar_quarteiroes()
 
             livres = [(x, y) for y in range(self.height) for x in range(self.width) if self.grid[y][x] != -1]
             if len(livres) < 3:
@@ -46,9 +42,15 @@ class Environment:
             self.start, self.pickup, self.dropoff = random.sample(livres, 3)
 
             if self._is_reachable(self.start, self.pickup) and self._is_reachable(self.pickup, self.dropoff):
-                return
+                # Atualiza o trânsito inicial para ruas e avenidas
+                for _ in range(20):
+                    self.update_traffic()
 
-        raise RuntimeError("Não foi possível gerar um mapa válido após várias tentativas. Reduza a densidade de obstáculos.")
+                return
+        raise RuntimeError(
+            f"Não foi possível gerar um mapa {self.width}x{self.height} válido "
+            f"após {self.MAX_TENTATIVAS} tentativas."
+        )
 
     def _gerar_quarteiroes(self) -> None:
         """
@@ -130,38 +132,77 @@ class Environment:
         
         return posicoes
 
-
-    def _gerar_aleatorio(self) -> None:
-        self.grid = [[1 for _ in range(self.width)] for _ in range(self.height)]
-
-        for y in range(self.height):
-            for x in range(self.width):
-                if random.random() < self.DENSIDADE_OBSTACULOS:
-                    self.grid[y][x] = -1
-
     def update_traffic(self) -> None:
         """
-        Altera aleatoriamente o custo de trânsito de algumas ruas transitáveis.
-        Chamado a cada turno da simulação.
+        Avança um tick: envelhece os engarrafamentos ativos (liberando os que terminaram) 
+        e cria novos, em quantidade proporcional às ruas livres.
         """
-        especiais = {self.start, self.pickup, self.dropoff}
-
-        candidatas = [(x, y) for y in range(self.height) for x in range(self.width) if self.grid[y][x] > 0 and (x, y) not in especiais]
-
-        # Alivia o trânsito em algumas ruas que já estão congestionadas
-        com_transito = [(x, y) for (x, y) in candidatas if self.grid[y][x] > 1]
-        for (x, y) in com_transito:
-            if random.random() < self.TAXA_ALIVIO:
-                self.grid[y][x] = 1
-
-        # Congestiona algumas ruas/avenidas que estão sem transito
-        for (x, y) in candidatas:
-            if (x, y) in self._avenidas:
-                if random.random() < self.TAXA_CONGESTIONAMENTO_AVENIDA:
-                    self.grid[y][x] = random.randint(2, 10)
+        ativos: List[dict] = []
+        for engarrafamento in self._engarrafamentos:
+            engarrafamento["ticks"] -= 1
+            if engarrafamento["ticks"] <= 0:
+                for (x, y) in engarrafamento["celulas"]:
+                    self.grid[y][x] = 1
             else:
-                if random.random() < self.TAXA_CONGESTIONAMENTO_RUA:
-                    self.grid[y][x] = random.randint(2, 10)
+                ativos.append(engarrafamento)
+        self._engarrafamentos = ativos
+        
+        especiais = {self.start, self.pickup, self.dropoff}
+        livres = [(x, y) for y in range(self.height) for x in range(self.width)
+                  if self.grid[y][x] == 1 and (x, y) not in especiais]
+
+        esperado = len(livres) * self.TAXA_NOVOS_ENGARRAFAMENTOS
+        quantidade = int(esperado)
+        if random.random() < esperado - quantidade:
+            quantidade += 1
+        for _ in range(quantidade):
+            self._criar_engarrafamento(livres, especiais)
+
+    def _criar_engarrafamento(self, livres: List[Tuple[int, int]], especiais: set) -> None:
+        """
+        Cria um engarrafamento que nasce numa célula livre e se estende ao longo da rua.
+        Só ocupa células com custo 1, então engarrafamentos nunca se sobrepõem.
+        """
+        # Escolhe onde nasce
+        if random.random() < self.PREFERENCIA_AVENIDA:
+            opcoes = [c for c in livres if c in self._avenidas]
+        else:
+            opcoes = livres
+        if not opcoes:
+            return
+        x, y = random.choice(opcoes)
+
+        # Outro engarrafamento deste mesmo tick pode ter ocupado a célula
+        if self.grid[y][x] != 1:
+            return
+
+        # Só direções que continuam pela rua
+        direcoes = [(dx, dy) for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]
+                    if 0 <= x + dx < self.width and 0 <= y + dy < self.height
+                    and self.grid[y + dy][x + dx] == 1]
+        if not direcoes:
+            return
+        dx, dy = random.choice(direcoes)
+
+        custo = random.randint(*self.CUSTO_ENGARRAFAMENTO)
+        comprimento = random.randint(*self.COMPRIMENTO_ENGARRAFAMENTO)
+
+        celulas: List[Tuple[int, int]] = []
+        cx, cy = x, y
+        for _ in range(comprimento):
+            if not (0 <= cx < self.width and 0 <= cy < self.height):
+                break
+            if self.grid[cy][cx] != 1 or (cx, cy) in especiais:
+                break
+            self.grid[cy][cx] = custo
+            celulas.append((cx, cy))
+            cx, cy = cx + dx, cy + dy
+
+        if celulas:
+            self._engarrafamentos.append({
+                "celulas": celulas,
+                "ticks": random.randint(*self.DURACAO_ENGARRAFAMENTO),
+            })
 
     def get_neighbors(self, node: Tuple[int, int]) -> List[Tuple[Tuple[int, int], int]]:
         """
@@ -291,6 +332,13 @@ if __name__ == "__main__":
 
     for turno in range(1, 501):
         env.update_traffic()
+
+        # Toda célula congestionada pertence a exatamente um engarrafamento ativo, e vice-versa
+        donas = [c for eng in env._engarrafamentos for c in eng['celulas']]
+        assert len(donas) == len(set(donas)), "engarrafamentos sobrepostos!"
+        congestionadas = {(x, y) for y in range(env.height) for x in range(env.width) if env.grid[y][x] > 1}
+        assert congestionadas == set(donas), "célula congestionada sem engarrafamento (ou o contrário)!"
+
         if turno in (1, 10, 100, 500):
             print(f"Turno {turno:>3}: ruas {pct_transito(ruas):4.0f}% | avenidas {pct_transito(avenidas):4.0f}%")
 
