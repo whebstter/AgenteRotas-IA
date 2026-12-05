@@ -40,3 +40,45 @@ source venv/bin/activate
 
 # Instale as dependências
 pip install -r requirements.txt
+### 2. Como Executar
+
+**Opção A — Interface Interativa no Terminal (TUI Passo a Passo):**
+Permite configurar `Seed`, dimensões do mapa (ex: `40x40`), selecionar o algoritmo (`BFS`, `Dijkstra` ou `A*`) e acompanhar o agente tick a tick ou em modo automático:
+
+    python tui.py
+
+**Opção B — Benchmark Comparativo e Gráficos (Matplotlib):**
+Executa os três algoritmos sob exatamente a mesma semente e sequência de trânsito, exibindo a tabela de métricas no console e gerando o comparativo visual:
+
+    python main.py
+
+---
+
+## Estrutura dos Arquivos
+- `environment.py`: Modela a malha urbana (quarteirões, avenidas, travessas e vias interditadas), validação de alcançabilidade via BFS interno (`_is_reachable`), gerador aleatório isolado (`random.Random(seed)`) e simulação de engarrafamentos lineares temporários (`update_traffic`).
+- `search_algorithms.py`: Implementa os algoritmos de busca **BFS**, **Dijkstra** e **A\*** (heurística de Manhattan) com reconstrução de caminhos e métricas de nós expandidos e tempo de execução.
+- `agent.py`: Implementa o `DeliveryAgent` como um gerador reativo (`passos()` e `run_delivery()`), gerenciando a missão `Start → Pickup → Dropoff` e o replanejamento dinâmico quando o custo restante encarece acima da tolerância de `20%`.
+- `main.py`: Orquestra o benchmark determinístico entre os três algoritmos, imprime a tabela comparativa no terminal e exporta a figura `comparativo_rotas.png`.
+- `tui.py`, `mapa_widget.py` e `tui.tcss`: Implementam a interface gráfica interativa no terminal (Textual) com visualização em tempo real do agente, rota planejada, logs de replanejamento e métricas.
+- `requirements.txt`: Lista as dependências externas (`numpy`, `matplotlib`, `textual`, `textual-dev`).
+
+---
+
+## Resultados e Demonstração
+
+### Benchmark Comparativo (`40x40` — Matplotlib)
+Comparação lado a lado entre BFS, Dijkstra e A* sob a mesma semente e evolução de tráfego (observa-se que **A\*** e **Dijkstra** atingem o mesmo menor custo `79`, mas **A\*** expande menos da metade dos nós):
+
+![Comparativo de Rotas 40x40](comparativo_rotas.png)
+
+### Interface Interativa no Terminal (`tui.py`)
+Acompanhamento em tempo real da navegação, formação de engarrafamentos e eventos de replanejamento:
+
+![Interface Interativa TUI](tui_demo.png)
+
+---
+
+## Referências
+- RUSSELL, Stuart; NORVIG, Peter. *Artificial Intelligence: A Modern Approach*. 4th ed. Pearson, 2020. Disponível em: [https://aima.cs.berkeley.edu/](https://aima.cs.berkeley.edu/)
+- UNIVERSITY OF CALIFORNIA, Berkeley. *CS188: Introduction to Artificial Intelligence*. Disponível em: [https://inst.eecs.berkeley.edu/~cs188/](https://inst.eecs.berkeley.edu/~cs188/)
+- FONSECA, André. *Material de Apoio — IMD3001: Introdução à Inteligência Artificial*. IMD/UFRN, 2026.
