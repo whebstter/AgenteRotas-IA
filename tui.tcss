@@ -24,3 +24,11 @@
 .painel {
     border: round $accent;
 }
+
+#controles Input, #controles Select, #controles Button {
+    width: 1fr;
+    margin-bottom: 1;
+}
+#linha-tamanho {
+    height: auto;
+}

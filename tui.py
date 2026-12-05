@@ -1,7 +1,9 @@
+from textual import on
 from textual.app import App, ComposeResult
 from textual.reactive import reactive
 from textual.containers import Horizontal, Vertical, Container
-from textual.widgets import Header, Footer, Static, Log
+from textual.widgets import Header, Footer, Static, Log, Label, Input, Select, Button
+from textual.validation import Number
 from textual.widget import Widget
 from rich.text import Text
 
@@ -92,7 +94,6 @@ class AppEntregas(App):
         yield Header()
 
         self.mapa = MapaWidget()
-        self.controles = Static(id="controles", classes="painel")
         self.metricas = Static(id="metricas", classes="painel")
         self.logs = Log(id="logs", classes="painel")
 
@@ -100,7 +101,12 @@ class AppEntregas(App):
             with Container(id="painel-mapa", classes="painel"):
                 yield self.mapa
             with Vertical(id="lateral"):
-                yield self.controles
+                with Vertical(id="controles", classes="painel"):
+                    yield Label("Seed")
+                    yield Input(type="integer", placeholder="Vazio = aleatória", id="seed")
+                    with Horizontal(id="linha-tamanho"):
+                        yield Input(id="in-largura", value="20", placeholder="Largura", validators=Number(minimum=9, maximum=50))
+                        yield Input(id="in-altura", value="20", placeholder="Altura", validators=Number(minimum=9, maximum=50))
                 yield self.metricas
         yield self.logs
         yield Footer()
@@ -110,7 +116,7 @@ class AppEntregas(App):
         self.sub_title = "Roteamento dinamico"
 
         self.query_one("#painel-mapa").border_title = "Mapa"
-        self.controles.border_title = "Controles"
+        self.query_one("#controles").border_title = "Controles"
         self.metricas.border_title = "Métricas"
         self.logs.border_title = "Logs"        
 
