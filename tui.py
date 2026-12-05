@@ -69,6 +69,7 @@ class AppEntregas(App):
         self.passos = None
         self.timer = None
         self.ticks = 0
+        self.nome_algoritmo = None
 
     def watch_env(self, value: Environment) -> None:
         """Atualiza a interface quando o ambiente muda."""
@@ -90,6 +91,9 @@ class AppEntregas(App):
         altura = int(in_alt.value)
 
         seed = int(in_seed.value) if in_seed.value else random.randint(0, 99999)
+
+        self._encerrar_entrega()
+        self.mapa.pos_agente = None
 
         self.config = (seed, largura, altura)
         self.env = self._criar_ambiente()
@@ -118,8 +122,8 @@ class AppEntregas(App):
 
         self.env = self._criar_ambiente()
 
-        algoritmo = self.query_one("#sel-algoritmo").value
-        self.agente = DeliveryAgent(self.env, ALGORITMOS[algoritmo])
+        self.nome_algoritmo = self.query_one("#sel-algoritmo").value
+        self.agente = DeliveryAgent(self.env, ALGORITMOS[self.nome_algoritmo])
         self.passos = self.agente.passos()
         self.ticks = 0
 
@@ -129,7 +133,8 @@ class AppEntregas(App):
         self.query_one("#btn-tick", Button).disabled = False
         self.query_one("#btn-auto", Button).disabled = False
 
-        self.logs.write_line(f"Entrega iniciada com {algoritmo}.")
+        self.logs.write_line(f"Entrega iniciada com {self.nome_algoritmo}.")
+        self._atualizar_metricas()
 
     def _parar(self) -> None:
         """Desliga o modo automático, se estiver ligado."""
@@ -137,6 +142,81 @@ class AppEntregas(App):
             self.timer.stop()
             self.timer = None
         self.query_one("#btn-auto", Button).label = "Auto"
+
+    def _atualizar_metricas(self) -> None:
+        """Mostra no painel as métricas acumuladas do agente."""
+        m = self.agente.metricas()
+        self.metricas.update(
+            f"Algoritmo: {self.nome_algoritmo}\n"
+            f"Tick: {self.ticks}\n"
+            f"Custo: {m['cost']}\n"
+            f"Passos: {len(m['path']) - 1}\n"
+            f"Replanejamentos: {m['replans']}\n"
+            f"Nós expandidos: {m['nodes_expanded']}\n"
+            f"Tempo de busca: {m['time'] * 1000:.2f} ms"
+        )
+
+    @on(Button.Pressed, "#btn-tick")
+    def action_proximo_tick(self) -> None:
+        """Avança a entrega em um tick."""
+        if self.passos is None:
+            return
+
+        try:
+            evento = next(self.passos)
+        except StopIteration:
+            self._concluir()
+            return
+        except RuntimeError as erro:
+            self.logs.write_line(f"Erro: {erro}")
+            self._encerrar_entrega()
+            return
+
+        self.ticks += 1
+        self.mapa.pos_agente = evento["pos"]
+        self.mapa.rota = evento["rota"]
+        self.mapa.refresh()
+
+        if evento["replanejou"]:
+            self.logs.write_line(f"Tick {self.ticks}: trânsito piorou, rota recalculada.")
+        if evento["pos"] == self.env.pickup:
+            self.logs.write_line(f"Tick {self.ticks}: pacote coletado!")
+
+        self._atualizar_metricas()
+
+    @on(Button.Pressed, "#btn-auto")
+    def action_auto(self) -> None:
+        """Liga/desliga o avanço automático dos ticks."""
+        if self.passos is None:
+            return
+
+        if self.timer is None:
+            self.timer = self.set_interval(0.15, self.action_proximo_tick)
+            self.query_one("#btn-auto", Button).label = "Pausar"
+        else:
+            self._parar()
+
+    def action_desfocar(self) -> None:
+        """Tira o foco do campo de texto para os atalhos voltarem a funcionar."""
+        self.set_focus(None)
+
+    def _concluir(self) -> None:
+        """Finaliza a entrega quando o agente chega ao destino."""
+        m = self.agente.metricas()
+        self._encerrar_entrega()
+        self.logs.write_line(
+            f"Entrega concluída ({self.nome_algoritmo}): custo {m['cost']}, "
+            f"{len(m['path']) - 1} passos, {m['replans']} replanejamentos, "
+            f"{m['nodes_expanded']} nós expandidos."
+        )
+
+    def _encerrar_entrega(self) -> None:
+        """Para o timer e desliga os controles da entrega atual."""
+        self._parar()
+        self.passos = None
+        self.mapa.rota = []
+        self.query_one("#btn-tick", Button).disabled = True
+        self.query_one("#btn-auto", Button).disabled = True
 
 if __name__ == "__main__":
     app = AppEntregas()
