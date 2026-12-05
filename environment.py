@@ -226,7 +226,7 @@ class Environment:
         """
         Imprime a matriz no terminal usando caracteres ASCII.
         """
-        rota = set(current_path)
+        rota = set(current_path or [])
 
         for y in range(self.height):
             linha: List[str] = []

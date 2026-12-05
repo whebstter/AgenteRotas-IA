@@ -5,6 +5,7 @@ class DeliveryAgent:
     # Trava de segurança: número máximo de turnos (passos) por trecho.
     # Evita loop infinito caso o trânsito fique "empurrando" o agente para longe do alvo.
     MAX_TURNOS_POR_TRECHO: int = 2000
+    TOLERANCIA_REPLANEJAMENTO: float = 0.2
 
     def __init__(self, env: Any, search_func: Callable):
         self.env = env
@@ -82,16 +83,18 @@ class DeliveryAgent:
             self.env.update_traffic()
 
             # 2) Antes de avançar, confere se a próxima célula piorou
-            proxima = rota[indice + 1]
-            custo_agora = self._custo_celula(proxima)
-            piorou = custo_agora == -1 or custo_agora > custos_planejados[proxima]
+            restante = rota[indice + 1:]
+            custo_planejado = sum(custos_planejados[c] for c in restante)
+            custo_atual = sum(self._custo_celula(c) for c in restante)
+            piorou = custo_atual > custo_planejado * (1 + self.TOLERANCIA_REPLANEJAMENTO)
 
             if piorou:
                 self.replan_count += 1
                 rota, custos_planejados = self._planejar(target)
                 indice = 0
-                proxima = rota[1]
-                custo_agora = self._custo_celula(proxima)
+
+            proxima = rota[indice + 1]
+            custo_agora = self._custo_celula(proxima)
 
             # 3) Avança uma célula e paga o custo ATUAL dela
             self.current_pos = proxima
@@ -134,5 +137,5 @@ class DeliveryAgent:
         print("Pacote coletado! Indo para a Entrega (Dropoff)...")
         for _ in self._navigate_to(self.env.dropoff):
             pass
-        
+
         return self.metricas()
