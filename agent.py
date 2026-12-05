@@ -1,4 +1,4 @@
-from typing import Callable, List, Tuple, Dict, Any
+from typing import Callable, Iterator, List, Tuple, Dict, Any
 
 
 class DeliveryAgent:
@@ -52,7 +52,7 @@ class DeliveryAgent:
     # ------------------------------------------------------------------
     # Navegação
     # ------------------------------------------------------------------
-    def _navigate_to(self, target: Tuple[int, int]) -> None:
+    def _navigate_to(self, target: Tuple[int, int]) -> Iterator[Dict[str, Any]]:
         """
         Gerencia o loop de turnos (ticks) e o replanejamento ingênuo até um alvo.
 
@@ -99,6 +99,32 @@ class DeliveryAgent:
             self.full_path_taken.append(proxima)
             self.total_cost += custo_agora
 
+            yield {
+                'pos': self.current_pos,
+                'alvo': target,
+                'rota': rota[indice:],
+                'replanejou': piorou,
+                'custo_passo': custo_agora,
+            }
+
+    def passos(self) -> Iterator[Dict[str, Any]]:
+        """
+        Executa a missão um tick por vez (Início -> Coleta -> Entrega).
+        Cada next() avança um tick e devolve o evento daquele passo. Usado pela TUI.
+        """
+        yield from self._navigate_to(self.env.pickup)
+        yield from self._navigate_to(self.env.dropoff)
+
+    def metricas(self) -> Dict[str, Any]:
+        """Métricas acumuladas até o momento (pode ser chamado no meio da missão)."""
+        return {
+            'path': self.full_path_taken,
+            'replans': self.replan_count,
+            'cost': self.total_cost,
+            'nodes_expanded': self.total_nodes_expanded,
+            'time': self.total_time
+        }
+
     def run_delivery(self) -> Dict[str, Any]:
         """Executa a missão completa: Início -> Coleta -> Entrega."""
         print("Iniciando trajeto até a Coleta (Pickup)...")
@@ -107,10 +133,4 @@ class DeliveryAgent:
         print("Pacote coletado! Indo para a Entrega (Dropoff)...")
         self._navigate_to(self.env.dropoff)
 
-        return {
-            'path': self.full_path_taken,
-            'replans': self.replan_count,
-            'cost': self.total_cost,
-            'nodes_expanded': self.total_nodes_expanded,
-            'time': self.total_time
-        }
+        return self.metricas()

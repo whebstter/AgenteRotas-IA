@@ -48,9 +48,9 @@ class AppEntregas(App):
                     yield Button("Novo Mapa (n)", id="btn-novo-mapa", variant="primary")
                     yield Select([(nome, nome) for nome in ALGORITMOS], allow_blank=False, id="sel-algoritmo")
                     yield Button("Iniciar Entrega", id="btn-iniciar", variant="success")
-                    with Horizontal(id="linha-tick"):
-                        Button("Tick", id="btn-tick", disabled=True)
-                        Button("Auto", id="btn-auto", disabled=True)
+                    with Horizontal(id="linha-ticks"):
+                        yield Button("Tick", id="btn-tick", disabled=True)
+                        yield Button("Auto", id="btn-auto", disabled=True)
                 yield self.metricas
         yield self.logs
         yield Footer()
@@ -63,6 +63,12 @@ class AppEntregas(App):
         self.query_one("#controles").border_title = "Controles"
         self.metricas.border_title = "Métricas"
         self.logs.border_title = "Logs"        
+
+        self.config = None
+        self.agente = None
+        self.passos = None
+        self.timer = None
+        self.ticks = 0
 
     def watch_env(self, value: Environment) -> None:
         """Atualiza a interface quando o ambiente muda."""
@@ -100,6 +106,37 @@ class AppEntregas(App):
     def _criar_ambiente(self):
         seed, largura, altura = self.config
         return Environment(width=largura, height=altura, seed=seed)
+
+    @on(Button.Pressed, "#btn-iniciar")
+    def iniciar_entrega(self):
+        """Começa uma entrega no mapa atual com o algoritmo escolhido"""
+        if self.config is None:
+            self.logs.write_line("Gere um mapa antes.")
+            return
+
+        self._parar()
+
+        self.env = self._criar_ambiente()
+
+        algoritmo = self.query_one("#sel-algoritmo").value
+        self.agente = DeliveryAgent(self.env, ALGORITMOS[algoritmo])
+        self.passos = self.agente.passos()
+        self.ticks = 0
+
+        self.mapa.pos_agente = self.env.start
+        self.mapa.rota = []
+
+        self.query_one("#btn-tick", Button).disabled = False
+        self.query_one("#btn-auto", Button).disabled = False
+
+        self.logs.write_line(f"Entrega iniciada com {algoritmo}.")
+
+    def _parar(self) -> None:
+        """Desliga o modo automático, se estiver ligado."""
+        if self.timer is not None:
+            self.timer.stop()
+            self.timer = None
+        self.query_one("#btn-auto", Button).label = "Auto"
 
 if __name__ == "__main__":
     app = AppEntregas()

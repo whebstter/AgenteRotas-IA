@@ -9,7 +9,7 @@
 }
 
 #controles {
-    height: 1fr;
+    height: auto;
 }
 
 #metricas {
@@ -35,4 +35,8 @@
 
 #linha-ticks Button {
     min-width: 0;
+}
+
+#linha-ticks {
+    height: auto;
 }

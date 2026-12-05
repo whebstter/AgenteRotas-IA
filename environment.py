@@ -17,10 +17,9 @@ class Environment:
     CUSTO_ENGARRAFAMENTO: Tuple[int, int] = (4, 10)
     PREFERENCIA_AVENIDA: float = 0.15   # chance de o engarrafamento nascer numa avenida
 
-    def __init__(self, width: int = 20, height: int = 20, seed: Optional[int] = None, tipo_mapa: str = "quarteiroes") -> None:
+    def __init__(self, width: int = 20, height: int = 20, seed: Optional[int] = None) -> None:
         self.width = width
         self.height = height
-        self.tipo_mapa = tipo_mapa
         self.rng = random.Random(seed)
         
         self._generate_map()
