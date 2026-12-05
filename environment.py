@@ -17,11 +17,12 @@ class Environment:
     CUSTO_ENGARRAFAMENTO: Tuple[int, int] = (4, 10)
     PREFERENCIA_AVENIDA: float = 0.15   # chance de o engarrafamento nascer numa avenida
 
-    def __init__(self, width: int = 20, height: int = 20, tipo_mapa: str = "quarteiroes") -> None:
+    def __init__(self, width: int = 20, height: int = 20, seed: Optional[int] = None, tipo_mapa: str = "quarteiroes") -> None:
         self.width = width
         self.height = height
         self.tipo_mapa = tipo_mapa
-
+        self.rng = random.Random(seed)
+        
         self._generate_map()
 
     def _generate_map(self) -> None:
@@ -39,7 +40,7 @@ class Environment:
             if len(livres) < 3:
                 continue
 
-            self.start, self.pickup, self.dropoff = random.sample(livres, 3)
+            self.start, self.pickup, self.dropoff = self.rng.sample(livres, 3)
 
             if self._is_reachable(self.start, self.pickup) and self._is_reachable(self.pickup, self.dropoff):
                 # Atualiza o trânsito inicial para ruas e avenidas
@@ -70,13 +71,13 @@ class Environment:
         # Sorteia linhas e colunas que serão avenidas. Avenidas geralmente vão ter transito mais pesado.
         self._avenidas = set()
         for _ in range(self.NUM_AVENIDAS):
-            if random.random() < 0.5:
-                col = random.choice(colunas_ruas[1:-1])
+            if self.rng.random() < 0.5:
+                col = self.rng.choice(colunas_ruas[1:-1])
                 for y in range(self.height):
                     self.grid[y][col] = 1
                     self._avenidas.add((col, y))
             else:
-                row = random.choice(linhas_ruas[1:-1])
+                row = self.rng.choice(linhas_ruas[1:-1])
                 for x in range(self.width):
                     self.grid[row][x] = 1
                     self._avenidas.add((x, row))
@@ -90,24 +91,24 @@ class Environment:
                     continue
                 if (x, y) in self._avenidas:
                     continue
-                if random.random() < self.PROB_INTERDITADO:
+                if self.rng.random() < self.PROB_INTERDITADO:
                     self.grid[y][x] = -1
 
         # Sorteia a algumas travessas no meio dos quarteirões.
         for x0, x1 in zip(colunas_ruas, colunas_ruas[1:]):
             for y0, y1 in zip(linhas_ruas, linhas_ruas[1:]):
-                if random.random() >= self.PROB_TRAVESSA:
+                if self.rng.random() >= self.PROB_TRAVESSA:
                     continue
-                if random.random() < 0.5:
+                if self.rng.random() < 0.5:
                     if y1 - y0 < 4:
                         continue
-                    y = random.randint(y0 + 2, y1 - 2)
+                    y = self.rng.randint(y0 + 2, y1 - 2)
                     for x in range(x0 + 1, x1):
                         self.grid[y][x] = 1
                 else:
                     if x1 - x0 < 4:
                         continue
-                    x = random.randint(x0 + 2, x1 - 2)
+                    x = self.rng.randint(x0 + 2, x1 - 2)
                     for y in range(y0 + 1, y1):
                         self.grid[y][x] = 1
 
@@ -119,7 +120,7 @@ class Environment:
         posicoes: List[int] = [0]
 
         while True:
-            proxima = posicoes[-1] + random.randint(self.QUARTEIRAO_MIN, self.QUARTEIRAO_MAX) + 1
+            proxima = posicoes[-1] + self.rng.randint(self.QUARTEIRAO_MIN, self.QUARTEIRAO_MAX) + 1
             if proxima >= tamanho -1:
                 break
             posicoes.append(proxima)
@@ -153,7 +154,7 @@ class Environment:
 
         esperado = len(livres) * self.TAXA_NOVOS_ENGARRAFAMENTOS
         quantidade = int(esperado)
-        if random.random() < esperado - quantidade:
+        if self.rng.random() < esperado - quantidade:
             quantidade += 1
         for _ in range(quantidade):
             self._criar_engarrafamento(livres, especiais)
@@ -164,13 +165,13 @@ class Environment:
         Só ocupa células com custo 1, então engarrafamentos nunca se sobrepõem.
         """
         # Escolhe onde nasce
-        if random.random() < self.PREFERENCIA_AVENIDA:
+        if self.rng.random() < self.PREFERENCIA_AVENIDA:
             opcoes = [c for c in livres if c in self._avenidas]
         else:
             opcoes = livres
         if not opcoes:
             return
-        x, y = random.choice(opcoes)
+        x, y = self.rng.choice(opcoes)
 
         # Outro engarrafamento deste mesmo tick pode ter ocupado a célula
         if self.grid[y][x] != 1:
@@ -182,10 +183,10 @@ class Environment:
                     and self.grid[y + dy][x + dx] == 1]
         if not direcoes:
             return
-        dx, dy = random.choice(direcoes)
+        dx, dy = self.rng.choice(direcoes)
 
-        custo = random.randint(*self.CUSTO_ENGARRAFAMENTO)
-        comprimento = random.randint(*self.COMPRIMENTO_ENGARRAFAMENTO)
+        custo = self.rng.randint(*self.CUSTO_ENGARRAFAMENTO)
+        comprimento = self.rng.randint(*self.COMPRIMENTO_ENGARRAFAMENTO)
 
         celulas: List[Tuple[int, int]] = []
         cx, cy = x, y
@@ -201,7 +202,7 @@ class Environment:
         if celulas:
             self._engarrafamentos.append({
                 "celulas": celulas,
-                "ticks": random.randint(*self.DURACAO_ENGARRAFAMENTO),
+                "ticks": self.rng.randint(*self.DURACAO_ENGARRAFAMENTO),
             })
 
     def get_neighbors(self, node: Tuple[int, int]) -> List[Tuple[Tuple[int, int], int]]:
@@ -273,8 +274,6 @@ class Environment:
         return False
 
 if __name__ == "__main__":
-    import random
-
     # 1) Visual: um mapa sorteado
     env = Environment()
     env.draw_terminal()
