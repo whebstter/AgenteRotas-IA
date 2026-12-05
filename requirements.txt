@@ -1,2 +1,4 @@
 numpy
 matplotlib
+textual
+textual-dev

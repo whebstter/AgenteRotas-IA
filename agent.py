@@ -1,10 +1,11 @@
-from typing import Callable, List, Tuple, Dict, Any
+from typing import Callable, Iterator, List, Tuple, Dict, Any
 
 
 class DeliveryAgent:
     # Trava de segurança: número máximo de turnos (passos) por trecho.
     # Evita loop infinito caso o trânsito fique "empurrando" o agente para longe do alvo.
     MAX_TURNOS_POR_TRECHO: int = 2000
+    TOLERANCIA_REPLANEJAMENTO: float = 0.2
 
     def __init__(self, env: Any, search_func: Callable):
         self.env = env
@@ -52,7 +53,7 @@ class DeliveryAgent:
     # ------------------------------------------------------------------
     # Navegação
     # ------------------------------------------------------------------
-    def _navigate_to(self, target: Tuple[int, int]) -> None:
+    def _navigate_to(self, target: Tuple[int, int]) -> Iterator[Dict[str, Any]]:
         """
         Gerencia o loop de turnos (ticks) e o replanejamento ingênuo até um alvo.
 
@@ -82,16 +83,18 @@ class DeliveryAgent:
             self.env.update_traffic()
 
             # 2) Antes de avançar, confere se a próxima célula piorou
-            proxima = rota[indice + 1]
-            custo_agora = self._custo_celula(proxima)
-            piorou = custo_agora == -1 or custo_agora > custos_planejados[proxima]
+            restante = rota[indice + 1:]
+            custo_planejado = sum(custos_planejados[c] for c in restante)
+            custo_atual = sum(self._custo_celula(c) for c in restante)
+            piorou = custo_atual > custo_planejado * (1 + self.TOLERANCIA_REPLANEJAMENTO)
 
             if piorou:
                 self.replan_count += 1
                 rota, custos_planejados = self._planejar(target)
                 indice = 0
-                proxima = rota[1]
-                custo_agora = self._custo_celula(proxima)
+
+            proxima = rota[indice + 1]
+            custo_agora = self._custo_celula(proxima)
 
             # 3) Avança uma célula e paga o custo ATUAL dela
             self.current_pos = proxima
@@ -99,14 +102,24 @@ class DeliveryAgent:
             self.full_path_taken.append(proxima)
             self.total_cost += custo_agora
 
-    def run_delivery(self) -> Dict[str, Any]:
-        """Executa a missão completa: Início -> Coleta -> Entrega."""
-        print("Iniciando trajeto até a Coleta (Pickup)...")
-        self._navigate_to(self.env.pickup)
+            yield {
+                'pos': self.current_pos,
+                'alvo': target,
+                'rota': rota[indice:],
+                'replanejou': piorou,
+                'custo_passo': custo_agora,
+            }
 
-        print("Pacote coletado! Indo para a Entrega (Dropoff)...")
-        self._navigate_to(self.env.dropoff)
+    def passos(self) -> Iterator[Dict[str, Any]]:
+        """
+        Executa a missão um tick por vez (Início -> Coleta -> Entrega).
+        Cada next() avança um tick e devolve o evento daquele passo. Usado pela TUI.
+        """
+        yield from self._navigate_to(self.env.pickup)
+        yield from self._navigate_to(self.env.dropoff)
 
+    def metricas(self) -> Dict[str, Any]:
+        """Métricas acumuladas até o momento (pode ser chamado no meio da missão)."""
         return {
             'path': self.full_path_taken,
             'replans': self.replan_count,
@@ -114,3 +127,15 @@ class DeliveryAgent:
             'nodes_expanded': self.total_nodes_expanded,
             'time': self.total_time
         }
+
+    def run_delivery(self) -> Dict[str, Any]:
+        """Executa a missão completa: Início -> Coleta -> Entrega."""
+        print("Iniciando trajeto até a Coleta (Pickup)...")
+        for _ in self._navigate_to(self.env.pickup):
+            pass
+
+        print("Pacote coletado! Indo para a Entrega (Dropoff)...")
+        for _ in self._navigate_to(self.env.dropoff):
+            pass
+
+        return self.metricas()

@@ -1,0 +1,42 @@
+#painel-mapa {
+    width: 1fr;
+    height: 1fr;
+    align: center middle;
+}
+
+#lateral {
+    width: 32;
+}
+
+#controles {
+    height: auto;
+}
+
+#metricas {
+    height: 1fr;
+}
+
+#logs {
+    height: 8;
+    overflow: auto auto;
+}
+
+.painel {
+    border: round $accent;
+}
+
+#controles Input, #controles Select, #controles Button {
+    width: 1fr;
+    margin-bottom: 1;
+}
+#linha-tamanho {
+    height: auto;
+}
+
+#linha-ticks Button {
+    min-width: 0;
+}
+
+#linha-ticks {
+    height: auto;
+}
