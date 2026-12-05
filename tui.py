@@ -8,7 +8,15 @@ from textual.widgets import Header, Footer, Static, Log, Label, Input, Select, B
 from textual.validation import Number
 
 from environment import Environment
+from search_algorithms import SearchAlgorithms
+from agent import DeliveryAgent
 from mapa_widget import MapaWidget
+
+ALGORITMOS = {
+    "BFS": SearchAlgorithms.bfs,
+    "Dijkstra": SearchAlgorithms.dijkstra,
+    "A*": SearchAlgorithms.a_star
+}
 
 class AppEntregas(App):
     BINDINGS = [
@@ -38,6 +46,11 @@ class AppEntregas(App):
                         yield Input(type="integer", id="in-largura", value="40", placeholder="Largura", validators=Number(minimum=9, maximum=50))
                         yield Input(type="integer", id="in-altura", value="40", placeholder="Altura", validators=Number(minimum=9, maximum=50))
                     yield Button("Novo Mapa (n)", id="btn-novo-mapa", variant="primary")
+                    yield Select([(nome, nome) for nome in ALGORITMOS], allow_blank=False, id="sel-algoritmo")
+                    yield Button("Iniciar Entrega", id="btn-iniciar", variant="success")
+                    with Horizontal(id="linha-tick"):
+                        Button("Tick", id="btn-tick", disabled=True)
+                        Button("Auto", id="btn-auto", disabled=True)
                 yield self.metricas
         yield self.logs
         yield Footer()
@@ -71,9 +84,9 @@ class AppEntregas(App):
         altura = int(in_alt.value)
 
         seed = int(in_seed.value) if in_seed.value else random.randint(0, 99999)
-        random.seed(seed)
 
-        self.env = Environment(width=largura, height=altura)
+        self.config = (seed, largura, altura)
+        self.env = self._criar_ambiente()
         self.logs.write_line(f"Gerado novo mapa {largura}x{altura} | Seed: {seed}.")
 
     def action_traffic(self) -> None:
@@ -84,6 +97,9 @@ class AppEntregas(App):
         self.mapa.refresh()
         self.logs.write_line("Trânsito atualizado.")
 
+    def _criar_ambiente(self):
+        seed, largura, altura = self.config
+        return Environment(width=largura, height=altura, seed=seed)
 
 if __name__ == "__main__":
     app = AppEntregas()
