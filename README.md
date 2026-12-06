@@ -40,17 +40,23 @@ source venv/bin/activate
 
 # Instale as dependências
 pip install -r requirements.txt
+```
+
 ### 2. Como Executar
 
 **Opção A — Interface Interativa no Terminal (TUI Passo a Passo):**
 Permite configurar `Seed`, dimensões do mapa (ex: `40x40`), selecionar o algoritmo (`BFS`, `Dijkstra` ou `A*`) e acompanhar o agente tick a tick ou em modo automático:
 
-    python tui.py
+```bash
+python tui.py
+```
 
 **Opção B — Benchmark Comparativo e Gráficos (Matplotlib):**
 Executa os três algoritmos sob exatamente a mesma semente e sequência de trânsito, exibindo a tabela de métricas no console e gerando o comparativo visual:
 
-    python main.py
+```bash
+python main.py
+```
 
 ---
 
@@ -79,6 +85,6 @@ Acompanhamento em tempo real da navegação, formação de engarrafamentos e eve
 ---
 
 ## Referências
-- RUSSELL, Stuart; NORVIG, Peter. *Artificial Intelligence: A Modern Approach*. 4th ed. Pearson, 2020. Disponível em: [https://aima.cs.berkeley.edu/](https://aima.cs.berkeley.edu/)
-- UNIVERSITY OF CALIFORNIA, Berkeley. *CS188: Introduction to Artificial Intelligence*. Disponível em: [https://inst.eecs.berkeley.edu/~cs188/](https://inst.eecs.berkeley.edu/~cs188/)
+- RUSSELL, Stuart; NORVIG, Peter. *Artificial Intelligence: A Modern Approach*. 4th ed. Pearson, 2020. Disponível em: https://aima.cs.berkeley.edu/
+- UNIVERSITY OF CALIFORNIA, Berkeley. *CS188: Introduction to Artificial Intelligence*. Disponível em: https://inst.eecs.berkeley.edu/~cs188/
 - FONSECA, André. *Material de Apoio — IMD3001: Introdução à Inteligência Artificial*. IMD/UFRN, 2026.
