@@ -72,8 +72,20 @@ python main.py
 
 ## Resultados e Demonstração
 
-### Benchmark Comparativo (`40x40` — Matplotlib)
-Comparação lado a lado entre BFS, Dijkstra e A* sob a mesma semente e evolução de tráfego (observa-se que **A\*** e **Dijkstra** atingem o mesmo menor custo `79`, mas **A\*** expande menos da metade dos nós):
+### Benchmark Estatístico (50 Seeds | Mapa `40x40`)
+Para garantir rigor experimental, os três algoritmos foram avaliados em **50 sementes distintas** sob exatamente as mesmas condições de topologia e evolução de trânsito:
+
+| Algoritmo | Custo Médio | Passos Médios | Nós Expandidos | Replanejamentos | Tempo Médio (ms) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **BFS** | 163.22 | 56.14 | 1113.16 | 1.68 | 0.817 |
+| **Dijkstra** | 142.34 | 71.50 | 2726.26 | 5.34 | 2.784 |
+| **A\*** | **138.88** | 70.30 | **1370.22** | 5.12 | **1.640** |
+
+- **Economia de custo (A\* vs. BFS):** redução média de **14,9%** no custo total acumulado ao desviar de engarrafamentos.
+- **Eficiência computacional (A\* vs. Dijkstra):** redução média de **49,7%** nos nós expandidos (e ~41% no tempo de busca), mantendo a otimalidade guiada pela heurística de Manhattan.
+
+### Comparativo Visual (`Seed 42` | Mapa `40x40` — Matplotlib)
+Na `Seed 42`, o **BFS** prioriza o menor número de passos (53) e atravessa vias congestionadas com custo **211**, enquanto **Dijkstra** e **A\*** contornam o tráfego intenso atingindo custo **112** — com o **A\*** expandindo **971 nós contra 2.817 do Dijkstra** (-65,5%):
 
 ![Comparativo de Rotas 40x40](comparativo_rotas.png)
 
@@ -81,7 +93,6 @@ Comparação lado a lado entre BFS, Dijkstra e A* sob a mesma semente e evoluç�
 Acompanhamento em tempo real da navegação, formação de engarrafamentos e eventos de replanejamento:
 
 ![Interface Interativa TUI](tui_demo.png)
-
 ---
 
 ## Referências
