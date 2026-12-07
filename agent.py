@@ -55,13 +55,13 @@ class DeliveryAgent:
     # ------------------------------------------------------------------
     def _navigate_to(self, target: Tuple[int, int]) -> Iterator[Dict[str, Any]]:
         """
-        Gerencia o loop de turnos (ticks) e o replanejamento ingênuo até um alvo.
+        Gerencia o loop de turnos (ticks) e o replanejamento dinâmico até um alvo.
 
         A cada turno:
           1. O ambiente atualiza o trânsito (env.update_traffic()).
-          2. O agente olha a próxima célula da rota. Se o custo dela AUMENTOU em
-             relação ao momento em que a rota foi calculada (ou ela virou obstáculo),
-             a rota é descartada e a busca roda de novo a partir da posição atual.
+          2. O agente verifica se o custo do restante da rota aumentou além da
+             tolerância. Se piorou, recalcula a rota e só contabiliza o
+             replanejamento caso o trajeto tenha efetivamente mudado.
           3. O agente avança uma célula e paga o custo atual dela.
         """
         if self.current_pos == target:
@@ -82,16 +82,20 @@ class DeliveryAgent:
             # 1) O mundo muda: novo turno de trânsito
             self.env.update_traffic()
 
-            # 2) Antes de avançar, confere se a próxima célula piorou
+            # 2) Antes de avançar, confere se o restante da rota piorou
             restante = rota[indice + 1:]
             custo_planejado = sum(custos_planejados[c] for c in restante)
             custo_atual = sum(self._custo_celula(c) for c in restante)
             piorou = custo_atual > custo_planejado * (1 + self.TOLERANCIA_REPLANEJAMENTO)
 
+            replanejou = False
             if piorou:
-                self.replan_count += 1
+                rota_anterior = rota[indice:]
                 rota, custos_planejados = self._planejar(target)
                 indice = 0
+                if rota != rota_anterior:
+                    self.replan_count += 1
+                    replanejou = True
 
             proxima = rota[indice + 1]
             custo_agora = self._custo_celula(proxima)
@@ -106,7 +110,7 @@ class DeliveryAgent:
                 'pos': self.current_pos,
                 'alvo': target,
                 'rota': rota[indice:],
-                'replanejou': piorou,
+                'replanejou': replanejou,
                 'custo_passo': custo_agora,
             }
 
