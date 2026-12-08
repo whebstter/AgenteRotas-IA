@@ -3,7 +3,7 @@ import random
 from textual import on
 from textual.app import App, ComposeResult
 from textual.reactive import reactive
-from textual.containers import Horizontal, Vertical, Container
+from textual.containers import Horizontal, Vertical, ScrollableContainer
 from textual.widgets import Header, Footer, Static, Log, Label, Input, Select, Button
 from textual.validation import Number
 
@@ -36,15 +36,15 @@ class AppEntregas(App):
         self.logs = Log(id="logs", classes="painel")
 
         with Horizontal(id="corpo"):
-            with Container(id="painel-mapa", classes="painel"):
+            with ScrollableContainer(id="painel-mapa", classes="painel"):
                 yield self.mapa
             with Vertical(id="lateral"):
                 with Vertical(id="controles", classes="painel"):
                     yield Label("Seed")
                     yield Input(type="integer", placeholder="Vazio = aleatória", id="seed")
                     with Horizontal(id="linha-tamanho"):
-                        yield Input(type="integer", id="in-largura", value="40", placeholder="Largura", validators=Number(minimum=9, maximum=50))
-                        yield Input(type="integer", id="in-altura", value="40", placeholder="Altura", validators=Number(minimum=9, maximum=50))
+                        yield Input(type="integer", id="in-largura", value="40", placeholder="Largura", validators=Number(minimum=9, maximum=60))
+                        yield Input(type="integer", id="in-altura", value="40", placeholder="Altura", validators=Number(minimum=9, maximum=60))
                     yield Button("Novo Mapa (n)", id="btn-novo-mapa", variant="primary")
                     yield Select([(nome, nome) for nome in ALGORITMOS], allow_blank=False, id="sel-algoritmo")
                     yield Button("Iniciar Entrega", id="btn-iniciar", variant="success")
@@ -191,7 +191,7 @@ class AppEntregas(App):
             return
 
         if self.timer is None:
-            self.timer = self.set_interval(0.15, self.action_proximo_tick)
+            self.timer = self.set_interval(0.25, self.action_proximo_tick)
             self.query_one("#btn-auto", Button).label = "Pausar"
         else:
             self._parar()
